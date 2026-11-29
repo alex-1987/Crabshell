@@ -38,6 +38,8 @@ import type { Keybindings } from "./keybindings";
 export type ThemeMode = "system" | "light" | "dark";
 export type ProxyType = "socks5" | "http";
 export type RightPanel = "snippets" | "files";
+/** "crabshell": the tab bar is the title bar; "system": the desktop's title bar. */
+export type WindowFrame = "crabshell" | "system";
 export type ClipboardReadMode = "ask" | "always" | "never";
 /** Clicks needed to open a server or paste a snippet from the side panels. */
 export type ClickMode = "single" | "double";
@@ -113,6 +115,8 @@ export type AppSettings = {
   filesFollowTerminal: boolean;
   /** Program for "Edit" in the file browser (path or command name); "" = system default. */
   editor: string;
+  /** Title bar of the window; takes effect on the next start. */
+  windowFrame: WindowFrame;
   /** Proxy for servers that use it; off means every connection is direct. */
   proxyEnabled: boolean;
   proxyType: ProxyType;

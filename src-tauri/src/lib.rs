@@ -10,6 +10,7 @@ mod snippets;
 mod sshconfig;
 mod storage;
 mod transcript;
+mod window_menu;
 
 use sessions::AppState;
 use tauri::Manager;
@@ -88,6 +89,15 @@ fn snippets_reorder(
     store.reorder(&snippets_path(&app)?, &ids)
 }
 
+/// Whether the window was created without the desktop's title bar (Settings → Display → Title
+/// bar), so the frontend shows its own window buttons. Fixed for the lifetime of the window.
+struct OwnTitleBar(bool);
+
+#[tauri::command]
+fn own_title_bar(state: tauri::State<'_, OwnTitleBar>) -> bool {
+    state.0
+}
+
 /// The user's message locale, following the POSIX lookup order
 /// (LANGUAGE, LC_ALL, LC_MESSAGES, LANG). Returns None for unset or "C"/"POSIX".
 #[tauri::command]
@@ -120,6 +130,24 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         // Size, position (not on Wayland, where the compositor decides), maximized and
         // fullscreen of the window, saved on close and restored on start (.window-state.json).
         .plugin(tauri_plugin_window_state::Builder::default().build())
+        // The window is created here, not from the config, so it gets the title bar from the
+        // settings right away (Crabshell's own: no decorations; the tab bar takes their place).
+        .setup(|app| {
+            let config = app
+                .config()
+                .app
+                .windows
+                .iter()
+                .find(|window| window.label == "main")
+                .ok_or("The main window is missing in tauri.conf.json")?
+                .clone();
+            let system_frame = storage::system_window_frame(app.handle());
+            app.manage(OwnTitleBar(!system_frame));
+            tauri::WebviewWindowBuilder::from_config(app.handle(), &config)?
+                .decorations(system_frame)
+                .build()?;
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             load_persistent_data,
             save_session,
@@ -127,6 +155,8 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             desktop_integration_install,
             desktop_integration_remove,
             system_locale,
+            own_title_bar,
+            window_menu::show_window_menu,
             fonts::system_fonts,
             conntest::test_connection,
             sshconfig::ssh_config_hosts,

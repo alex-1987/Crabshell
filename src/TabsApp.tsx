@@ -37,6 +37,7 @@ import { reorderKeys } from "./useListDrag";
 import { useTabDrag } from "./useTabDrag";
 import { useTabOverflow } from "./useTabOverflow";
 import WelcomeGuide from "./WelcomeGuide";
+import WindowControls, { openSystemMenu, useOwnTitleBar } from "./WindowControls";
 import "./styles.css";
 
 /** "Snippets | Files" at the top of the right-hand panel. */
@@ -87,6 +88,7 @@ export default function TabsApp() {
   const [aboutOpen, setAboutOpen] = useState(false);
   /** Right-click menu of a tab. */
   const [tabMenu, setTabMenu] = useState<{ tabId: string; x: number; y: number } | null>(null);
+  const ownTitleBar = useOwnTitleBar();
   /** Tab whose name is being edited in the tab strip. */
   const [renamingTabId, setRenamingTabId] = useState<string | null>(null);
   /** Number of running sessions while the close confirmation is shown. */
@@ -591,7 +593,7 @@ export default function TabsApp() {
   const snippetsLabel = panels.showSnippets ? t("snippetPanel.hide") : t("snippetPanel.show");
 
   return (
-    <div className={panels.shellClassName} style={panels.shellStyle}>
+    <div className={`${panels.shellClassName}${ownTitleBar ? " own-title-bar" : ""}`} style={panels.shellStyle}>
       {panels.showServers && (
         <>
           <ServerSidebar
@@ -621,14 +623,15 @@ export default function TabsApp() {
       )}
 
       <main className="workspace">
-        <div className="tabbar">
+        {/* Empty parts of the tab bar move the window (Crabshell's own title bar); double-click maximizes. */}
+        <div className="tabbar" data-tauri-drag-region>
           <button aria-controls="server-sidebar" aria-label={serversLabel} aria-pressed={panels.showServers} className="tabbar-button" disabled={!usable} onClick={panels.toggleServers} title={serversLabel} type="button"><span aria-hidden="true">☰</span></button>
           {(tabOverflow.overflow.left > 0 || tabOverflow.overflow.right > 0) && (
             <button aria-label={t("tabs.scrollLeft", { count: tabOverflow.overflow.left })} className="tabbar-button tab-scroll-button" disabled={tabOverflow.overflow.left === 0} onClick={() => tabOverflow.scrollToHidden("left")} title={t("tabs.scrollLeft", { count: tabOverflow.overflow.left })} type="button">
               <span aria-hidden="true">‹</span>{tabOverflow.overflow.left > 0 && <span className="tab-scroll-count">{tabOverflow.overflow.left}</span>}
             </button>
           )}
-          <div aria-label={t("tabs.label")} className="terminal-tabs" ref={tabOverflow.stripRef} role="tablist">
+          <div aria-label={t("tabs.label")} className="terminal-tabs" data-tauri-drag-region ref={tabOverflow.stripRef} role="tablist">
             {tabs.map((tab) => (
               <div className={`terminal-tab${tab.id === activeTabId ? " terminal-tab-active" : ""}${tab.id === tabDrag.draggingTabId ? " terminal-tab-dragging" : ""}`} data-tab-id={tab.id} key={tab.id} onContextMenu={(event) => { event.preventDefault(); setTabMenu({ tabId: tab.id, x: event.clientX, y: event.clientY }); }} style={{ "--tab-color": tabColorOf(tab), "--terminal-bg": tab.appearance.background, "--terminal-fg": tab.appearance.foreground } as CSSProperties}>
                 {renamingTabId === tab.id ? (
@@ -821,6 +824,12 @@ export default function TabsApp() {
       )}
       {closeConfirm !== null && <CloseConfirmDialog onCancel={() => setCloseConfirm(null)} onConfirm={(dontAsk) => void closeWindow(dontAsk)} running={closeConfirm} />}
       {tabDrag.overlay}
+      {/* Window buttons always in the top right corner, above the snippet/file panel when it is open. */}
+      {ownTitleBar && (
+        <div className="title-bar-corner" data-tauri-drag-region onContextMenu={openSystemMenu}>
+          <WindowControls />
+        </div>
+      )}
       {tabMenu && menuTab && (
         <TabMenu
           onClose={() => setTabMenu(null)}

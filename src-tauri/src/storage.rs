@@ -151,6 +151,9 @@ pub(crate) struct AppSettings {
     /// Program for "Edit" in the file browser: an absolute path or a command name; empty means
     /// the system's default application for the file.
     pub editor: String,
+    /// Window title bar: "crabshell" (the tab bar is the title bar, with its own window buttons)
+    /// or "system" (the desktop's title bar). Applies when the window is created, i.e. on start.
+    pub window_frame: String,
 }
 
 const THEME_MODES: [&str; 3] = ["system", "light", "dark"];
@@ -159,6 +162,7 @@ const CLIPBOARD_READ_MODES: [&str; 3] = ["ask", "always", "never"];
 const CLICK_MODES: [&str; 2] = ["single", "double"];
 const PROXY_TYPES: [&str; 2] = ["socks5", "http"];
 const RIGHT_PANELS: [&str; 2] = ["snippets", "files"];
+const WINDOW_FRAMES: [&str; 2] = ["crabshell", "system"];
 /// Same list as KEY_ACTIONS in src/keybindings.ts.
 const KEY_ACTIONS: [&str; 16] = [
     "copy",
@@ -251,6 +255,7 @@ impl Default for AppSettings {
             files_enabled: true,
             files_follow_terminal: false,
             editor: String::new(),
+            window_frame: "crabshell".to_string(),
         }
     }
 }
@@ -285,6 +290,11 @@ const SETTING_RULES: &[SettingRule] = &[
         valid: |settings| LANGUAGES.contains(&settings.language.as_str()),
         reset: |settings| settings.language = AppSettings::default().language,
         error: "Unknown language",
+    },
+    SettingRule {
+        valid: |settings| WINDOW_FRAMES.contains(&settings.window_frame.as_str()),
+        reset: |settings| settings.window_frame = AppSettings::default().window_frame,
+        error: "Unknown title bar",
     },
     SettingRule {
         valid: |settings| CLIPBOARD_READ_MODES.contains(&settings.clipboard_read.as_str()),
@@ -469,6 +479,19 @@ pub(crate) struct AppData {
     /// Data files that were unreadable or had invalid entries; a copy is kept as
     /// `<name>.json.broken` and the app continues with what could be read.
     pub recovered_files: Vec<String>,
+}
+
+/// Whether the window gets the desktop's title bar ("system") instead of Crabshell's own.
+/// Read before the window exists; a missing or unreadable file means the default (own bar).
+pub(crate) fn system_window_frame(app: &AppHandle) -> bool {
+    config_dir(app)
+        .ok()
+        .and_then(|dir| {
+            read_json::<AppSettings>(&dir.join(SETTINGS_FILE))
+                .ok()
+                .flatten()
+        })
+        .is_some_and(|settings| settings.window_frame == "system")
 }
 
 pub(crate) fn load_app_data(app: &AppHandle) -> Result<AppData, String> {
@@ -810,6 +833,21 @@ mod tests {
         assert!(profile.appearance_id.is_empty());
         assert!(profile.category.is_empty());
         assert_eq!(profile.port, 22);
+    }
+
+    #[test]
+    fn title_bar_defaults_to_crabshell_and_resets_unknown_values() {
+        let old: AppSettings = serde_json::from_str(r#"{"sidebarWidth":300}"#).unwrap();
+        assert_eq!(old.window_frame, "crabshell");
+        let mut settings: AppSettings = serde_json::from_str(r#"{"windowFrame":"fancy"}"#).unwrap();
+        for rule in SETTING_RULES {
+            if !(rule.valid)(&settings) {
+                (rule.reset)(&mut settings);
+            }
+        }
+        assert_eq!(settings.window_frame, "crabshell");
+        let system: AppSettings = serde_json::from_str(r#"{"windowFrame":"system"}"#).unwrap();
+        assert!(SETTING_RULES.iter().all(|rule| (rule.valid)(&system)));
     }
 
     #[test]

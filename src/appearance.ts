@@ -66,6 +66,7 @@ export const defaultSettings: AppSettings = {
   filesEnabled: true,
   filesFollowTerminal: false,
   editor: "",
+  windowFrame: "crabshell",
 };
 
 /** ANSI palette of dark designs; designs override the base colors. */

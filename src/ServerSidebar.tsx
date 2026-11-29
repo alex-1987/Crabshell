@@ -1,5 +1,6 @@
 import { useState } from "react";
 import BrandMark from "./BrandMark";
+import { openSystemMenu, useOwnTitleBar } from "./WindowControls";
 import { t } from "./i18n";
 import { fileName, serverAddress, withShortcut } from "./labels";
 import ServerList, { type ServerListProps } from "./ServerList";
@@ -42,12 +43,14 @@ type ServerSidebarProps = {
 export default function ServerSidebar({ version, servers, storageReady, storageError, notice, filters, doubleClick, onFilters, onHide, onAdd, onImport, onEdit, onOpen, onRemove, markerColor, categoryOrder, onMoveServer, onReorderCategory }: ServerSidebarProps) {
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const usable = storageReady && !storageError;
+  const ownTitleBar = useOwnTitleBar();
   const hideLabel = withShortcut(t("sidebar.hide"), terminalStore.shortcutLabel("toggleSidebar"));
   const setQuery = (query: string) => onFilters({ ...filters, query });
 
   return (
     <aside className="sidebar" id="server-sidebar">
-      <div className="sidebar-brand-row" title={`Crabshell ${version}`}>
+      {/* Own title bar: drag to move the window, right-click for the system's window menu. */}
+      <div className="sidebar-brand-row" data-tauri-drag-region onContextMenu={ownTitleBar ? openSystemMenu : undefined} title={`Crabshell ${version}`}>
         <BrandMark size={16} />
         <span className="brand-name">crabshell</span>
         {version && <span className="brand-version">{version}</span>}

@@ -31,6 +31,10 @@ tauri-plugin-window-state = "2"
 [target.'cfg(target_os = "linux")'.dependencies]
 gtk = "0.18"
 
+# Win32 system menu at the logo of the own title bar (window_menu.rs); already part of Tauri.
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging"] }
+
 # Smaller dev builds: line numbers for Crabshell itself, no debug info for dependencies.
 # Cuts the size of target/debug considerably and speeds up linking.
 [profile.dev]

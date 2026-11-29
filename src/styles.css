@@ -754,3 +754,23 @@ input, .key-picker-button, .key-picker-clear { height: 32px; }
 .file-edit-actions .text-action { color: var(--accent); font-size: 11px; }
 .file-edit-upload { min-width: 0; height: 24px; padding: 0 10px; font-size: 11px; }
 .file-edit-actions .file-hidden-toggle { margin-left: 0; }
+
+/* Crabshell's own title bar (Settings → Display → Title bar): window buttons at the far right. */
+.window-controls { display: flex; flex: 0 0 auto; align-items: center; height: 32px; }
+/* Visible gap to the tab bar buttons (snippets, file browser) while no side panel is open. */
+.window-controls::before { width: 1px; height: 16px; margin: 0 10px; background: var(--border); content: ""; }
+.app-shell.snippet-panel-open .window-controls::before { display: none; }
+/* Fixed in the top right corner; over an open snippet/file panel it is that panel's title bar. */
+.title-bar-corner { position: fixed; z-index: 15; top: 0; right: 0; display: flex; justify-content: flex-end; height: 32px; }
+.app-shell.snippet-panel-open .title-bar-corner { width: var(--snippet-col); border-left: 1px solid var(--border); background: var(--bg); }
+/* Room for the corner: 3 buttons of 30px, the separator with its margins, 4px of air. */
+.app-shell.own-title-bar:not(.snippet-panel-open) .tabbar { padding-right: 115px; }
+.app-shell.own-title-bar .snippet-panel { padding-top: 38px; }
+.window-control { display: grid; width: 30px; height: 32px; place-items: center; padding: 0; border: 0; color: var(--text-muted); background: transparent; cursor: pointer; }
+.window-control svg { width: 9px; height: 9px; fill: none; stroke: currentColor; stroke-width: 1; shape-rendering: crispEdges; }
+.window-control-close svg { shape-rendering: geometricPrecision; }
+.window-control:hover { color: var(--text); background: var(--hover); }
+.window-control-close:hover { color: #fff; background: #c42b1c; }
+.window-control:focus-visible { outline: 1px solid var(--accent); outline-offset: -1px; }
+/* The brand row moves the window as a whole, including logo and version. */
+.sidebar-brand-row > * { pointer-events: none; }

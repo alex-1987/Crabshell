@@ -8,7 +8,7 @@ import { DEFAULT_TERMINAL_FONT, fontStack } from "./fonts";
 import ShortcutList from "./ShortcutList";
 import { DEFAULT_APPEARANCE_ID, MAX_FONT_SIZE, MIN_FONT_SIZE, pathColorOf, promptColorOf } from "./appearance";
 import { designTabColorOf } from "./labels";
-import type { AppSettings, Appearance, ClickMode, ClipboardReadMode, ProxyType, SavedHost, ThemeMode } from "./terminalTypes";
+import type { AppSettings, Appearance, ClickMode, ClipboardReadMode, ProxyType, SavedHost, ThemeMode, WindowFrame } from "./terminalTypes";
 import { activeProxy } from "./proxy";
 import { languageFromLocale, translateBackend, languageNames, languages, t, type LanguageSetting, type MessageKey } from "./i18n";
 import { themeModeCycle, themeModeLabel, UI_SCALE_MAX, UI_SCALE_MIN } from "./uiTheme";
@@ -138,6 +138,12 @@ export default function SettingsDialog({ settings, servers, initialAppearanceId,
                 <select id="theme-mode" onChange={(event) => setDraft({ ...draft, themeMode: event.target.value as ThemeMode })} value={draft.themeMode}>
                   {themeModeCycle.map((mode) => <option key={mode} value={mode}>{themeModeLabel(mode)}</option>)}
                 </select>
+                <label className="field-label" htmlFor="window-frame">{t("settings.windowFrame")}</label>
+                <select id="window-frame" onChange={(event) => setDraft({ ...draft, windowFrame: event.target.value as WindowFrame })} value={draft.windowFrame}>
+                  <option value="crabshell">{t("settings.windowFrameCrabshell")}</option>
+                  <option value="system">{t("settings.windowFrameSystem")}</option>
+                </select>
+                <div className="form-footnote">{t("settings.windowFrameHint")}</div>
                 <label className="field-label" htmlFor="ui-scale">{t("settings.uiScale")} <span>{draft.uiScale} %</span></label>
                 <div className="range-row">
                   <input className="range-input" id="ui-scale" max={UI_SCALE_MAX} min={UI_SCALE_MIN} onChange={(event) => setDraft({ ...draft, uiScale: Number(event.target.value) })} step={5} type="range" value={draft.uiScale} />
