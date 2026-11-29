@@ -8,5 +8,10 @@ export default defineConfig({
     host: "127.0.0.1",
     port: 1420,
     strictPort: true,
+    watch: {
+      // Rust sources and build output are Tauri's business. Watching target/ also fails on
+      // Windows (EBUSY) while cargo runs its build scripts there.
+      ignored: ["**/src-tauri/**"],
+    },
   },
 });
