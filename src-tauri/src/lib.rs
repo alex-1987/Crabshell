@@ -129,7 +129,16 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         .plugin(tauri_plugin_opener::init())
         // Size, position (not on Wayland, where the compositor decides), maximized and
         // fullscreen of the window, saved on close and restored on start (.window-state.json).
-        .plugin(tauri_plugin_window_state::Builder::default().build())
+        // Not the decorations: they follow Settings → Title bar, and a restored state from
+        // before (with the system title bar) would bring the system title bar back.
+        .plugin(
+            tauri_plugin_window_state::Builder::default()
+                .with_state_flags(
+                    tauri_plugin_window_state::StateFlags::all()
+                        - tauri_plugin_window_state::StateFlags::DECORATIONS,
+                )
+                .build(),
+        )
         // The window is created here, not from the config, so it gets the title bar from the
         // settings right away (Crabshell's own: no decorations; the tab bar takes their place).
         .setup(|app| {
