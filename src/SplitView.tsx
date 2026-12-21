@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
 import { t } from "./i18n";
-import { NO_TAB_COLOR } from "./labels";
+import { indicatorLabel, indicatorOf, NO_TAB_COLOR } from "./labels";
 import TerminalPane from "./TerminalPane";
 import { MAX_SPLIT_RATIO, MIN_SPLIT_RATIO, terminalStore } from "./terminalStore";
 import type { SessionStatus, TerminalPaneState, TerminalTab } from "./terminalTypes";
@@ -113,7 +113,7 @@ export default function SplitView({ tab, paneTitle, statusLabel }: SplitViewProp
               {split && (
                 // Small bar in the corner, only visible while hovering the pane.
                 <div className="pane-header" onMouseDown={() => terminalStore.focusPane(pane.id, true)}>
-                  <span className={`status-led status-${pane.status}`} title={statusLabel(pane.status)} />
+                  <span className={`status-led status-${indicatorOf(pane)}`} title={indicatorLabel(indicatorOf(pane))} />
                   <span className="pane-header-title" title={paneTitle(pane)}>{paneTitle(pane)}</span>
                   <button aria-label={t("split.detach", { name: paneTitle(pane) })} className="pane-header-button" onClick={() => terminalStore.detachPane(pane.id)} title={t("split.detachTitle")} type="button">⇱</button>
                   <button aria-label={t("split.closePane", { name: paneTitle(pane) })} className="pane-header-button pane-header-close" onClick={() => void terminalStore.closePane(pane.id)} title={terminalStore.shortcutLabel("close") ? `${t("split.closePaneTitle")} (${terminalStore.shortcutLabel("close")})` : t("split.closePaneTitle")} type="button">×</button>

@@ -153,6 +153,8 @@ export type TerminalPaneState = {
   reconnectAt: number;
   /** Number of that automatic attempt (1 = first). */
   reconnectAttempt: number;
+  /** The SSH connection was lost and no new session has answered yet (red dot; yellow while reconnecting). */
+  connectionLost: boolean;
   /** Folder the remote shell reported (OSC 7 or the prompt's title); "" when unknown. May start with "~". */
   cwd: string;
   appearance: Appearance;
@@ -179,6 +181,7 @@ export type TerminalTab = {
   title: string;
   server: SavedHost | null;
   status: SessionStatus;
+  connectionLost: boolean;
   notice: string;
   appearance: Appearance;
 };

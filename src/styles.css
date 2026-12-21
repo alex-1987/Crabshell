@@ -151,7 +151,8 @@ input:focus { border-color: var(--accent); }
 
 .status-connected { background: var(--accent); }
 .status-connecting, .status-disconnecting { background: var(--warn); }
-.status-failed { background: var(--danger); }
+.status-failed, .status-lost { background: var(--danger); }
+.status-reconnecting { background: var(--warn); }
 
 .icon-button {
   display: grid;
@@ -570,7 +571,8 @@ body.list-dragging, body.list-dragging * { cursor: grabbing !important; user-sel
 .tab-status-dot { width: 6px; height: 6px; flex: 0 0 auto; border-radius: 50%; background: var(--text-faint); }
 .tab-status-dot.status-connected { background: var(--accent); }
 .tab-status-dot.status-connecting, .tab-status-dot.status-disconnecting { background: var(--warn); }
-.tab-status-dot.status-failed { background: var(--danger); }
+.tab-status-dot.status-failed, .tab-status-dot.status-lost { background: var(--danger); }
+.tab-status-dot.status-reconnecting { background: var(--warn); }
 /* × only on hover and on the active tab (and while it has the keyboard focus). */
 .terminal-tab-close { display: grid; width: 18px; height: 18px; flex: 0 0 auto; place-items: center; margin-right: 4px; padding: 0; border: 0; border-radius: 3px; color: var(--text-muted); background: transparent; cursor: pointer; font-size: 14px; line-height: 1; visibility: hidden; }
 .terminal-tab:hover .terminal-tab-close, .terminal-tab-active .terminal-tab-close, .terminal-tab-close:focus-visible { visibility: visible; }
@@ -676,7 +678,8 @@ input, .key-picker-button, .key-picker-clear { height: 32px; }
 /* Broadcast: typing goes to every pane of the tab. Hard to miss on purpose. */
 .terminal-split-broadcast .terminal-pane-box { box-shadow: inset 0 0 0 2px var(--danger); }
 .terminal-split-broadcast .terminal-pane-box:not(.terminal-pane-active) .terminal-body { opacity: 1; }
-.pane-broadcast-badge { position: absolute; z-index: 2; bottom: 10px; left: 12px; display: flex; align-items: center; gap: 8px; padding: 4px 6px 4px 10px; border-radius: 4px; color: #fff; background: var(--danger); font-size: 12px; font-weight: 600; }
+/* Top right, below the pane header, so it never covers the prompt and cursor at the bottom. */
+.pane-broadcast-badge { position: absolute; z-index: 2; top: 32px; right: 18px; display: flex; align-items: center; gap: 8px; padding: 4px 6px 4px 10px; border-radius: 4px; color: #fff; background: var(--danger); font-size: 12px; font-weight: 600; }
 .pane-broadcast-badge button { padding: 2px 8px; border: 1px solid rgb(255 255 255 / 0.7); border-radius: 3px; color: #fff; background: transparent; cursor: pointer; font-size: 12px; }
 .pane-broadcast-badge button:hover { background: rgb(255 255 255 / 0.18); }
 .tab-broadcast-mark { flex: 0 0 auto; color: var(--danger); font-size: 12px; font-weight: 700; line-height: 1; }

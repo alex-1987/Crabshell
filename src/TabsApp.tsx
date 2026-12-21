@@ -7,7 +7,7 @@ import AboutDialog from "./AboutDialog";
 import { defaultSettings } from "./appearance";
 import { ClipboardReadDialog, CloseConfirmDialog, PasteConfirmDialog } from "./ConfirmDialogs";
 import { resolveLanguage, setLanguage, t, translateBackend } from "./i18n";
-import { automaticTitleOf, runningSessionCount, serverAddress, statusLabel, tabColorOf, titleOf, withShortcut } from "./labels";
+import { automaticTitleOf, indicatorLabel, indicatorOf, runningSessionCount, serverAddress, tabColorOf, titleOf, withShortcut } from "./labels";
 import { readWelcomeHidden, restoreSession, sessionTabsOf, writeWelcomeHidden, type PersistentData } from "./persistence";
 import ServerDialog from "./ServerDialog";
 import SshImportDialog from "./SshImportDialog";
@@ -365,7 +365,8 @@ export default function TabsApp() {
 
   /**
    * "New connection" form (+ in the server list, + menu of the tabs, welcome guide): connect only,
-   * save, test. From the tabs the save button also connects.
+   * save, test. From the tabs the save button also connects and "Connect only" is the main button;
+   * elsewhere "Save" is.
    */
   function openConnectDialog(saveConnects: boolean) {
     setSidebarNotice("");
@@ -645,8 +646,8 @@ export default function TabsApp() {
                     value={tab.customTitle}
                   />
                 ) : (
-                  <button aria-selected={tab.id === activeTabId} className="terminal-tab-select" onClick={() => terminalStore.activateTab(tab.id)} onDoubleClick={() => setRenamingTabId(tab.id)} role="tab" title={`${titleOf(tab)} · ${statusLabel(tab.status)}\n${t("tabs.renameHint")}, ${t("drag.hint")}`} type="button" {...tabDrag.tabHandlers(tab.id)}>
-                    <span className={`tab-status-dot status-${tab.status}`} />
+                  <button aria-selected={tab.id === activeTabId} className="terminal-tab-select" onClick={() => terminalStore.activateTab(tab.id)} onDoubleClick={() => setRenamingTabId(tab.id)} role="tab" title={`${titleOf(tab)} · ${indicatorLabel(indicatorOf(tab))}\n${t("tabs.renameHint")}, ${t("drag.hint")}`} type="button" {...tabDrag.tabHandlers(tab.id)}>
+                    <span className={`tab-status-dot status-${indicatorOf(tab)}`} />
                     {tab.broadcast && <span aria-label={t("broadcast.badge", { count: tab.panes.length })} className="tab-broadcast-mark" title={t("broadcast.badge", { count: tab.panes.length })}>⇶</span>}
                     <span className="terminal-tab-title">{titleOf(tab)}</span>
                   </button>
@@ -834,6 +835,8 @@ export default function TabsApp() {
         <TabMenu
           onClose={() => setTabMenu(null)}
           onCloseTab={() => { setTabMenu(null); void terminalStore.closeTab(menuTab.id); }}
+          onCloseRight={tabs.at(-1)?.id === menuTab.id ? null : () => { setTabMenu(null); void terminalStore.closeTabsRightOf(menuTab.id); }}
+          onCloseAll={() => { setTabMenu(null); void terminalStore.closeAllTabs(); }}
           onColor={(color) => terminalStore.setTabColor(menuTab.id, color)}
           onRename={() => { setTabMenu(null); setRenamingTabId(menuTab.id); }}
           onBroadcast={() => { setTabMenu(null); terminalStore.toggleBroadcast(menuTab.id); }}

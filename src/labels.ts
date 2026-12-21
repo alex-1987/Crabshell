@@ -10,6 +10,18 @@ export function statusLabel(status: SessionStatus): string {
   return t(`status.${status}`);
 }
 
+/** What the status dot shows: the session status, or "lost" / "reconnecting" after a lost SSH connection. */
+export type IndicatorState = SessionStatus | "lost" | "reconnecting";
+
+export function indicatorOf(item: { status: SessionStatus; connectionLost: boolean }): IndicatorState {
+  if (!item.connectionLost) return item.status;
+  return item.status === "connecting" || item.status === "connected" ? "reconnecting" : "lost";
+}
+
+export function indicatorLabel(state: IndicatorState): string {
+  return t(`status.${state}`);
+}
+
 export function paneTitle(pane: TerminalPaneState): string {
   return pane.kind === "local" ? t("tabs.localShell") : pane.title;
 }

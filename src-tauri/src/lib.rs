@@ -2,6 +2,7 @@ mod browser;
 mod conntest;
 mod desktop;
 mod fonts;
+mod primary;
 mod proxy;
 mod session;
 mod sessions;
@@ -171,6 +172,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             sshconfig::ssh_config_hosts,
             browser::open_in_browser,
             browser::open_terminal_link,
+            primary::read_primary_selection,
             transcript::save_terminal_output,
             sftp::sftp_connect,
             sftp::sftp_disconnect,

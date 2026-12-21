@@ -290,6 +290,9 @@ fn relay(stream: TcpStream) -> i32 {
         let mut stdin = std::io::stdin().lock();
         let _ = std::io::copy(&mut stdin, &mut upload);
         let _ = upload.shutdown(Shutdown::Write);
+        // OpenSSH is gone (its end of the pipe closed). Waiting for the server could take forever
+        // on a dead connection (VPN cut), and this process would keep the terminal open: stop.
+        std::process::exit(0);
     });
     let mut download = stream;
     let mut stdout = std::io::stdout().lock();

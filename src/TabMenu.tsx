@@ -18,11 +18,14 @@ type TabMenuProps = {
   onSession: () => void;
   onColor: (color: string) => void;
   onCloseTab: () => void;
+  /** Close the tabs right of this one; null when it is the last tab. */
+  onCloseRight: (() => void) | null;
+  onCloseAll: () => void;
   onClose: () => void;
 };
 
-/** Right-click menu of a tab: rename, disconnect/reconnect, tab color, close. */
-export default function TabMenu({ tab, x, y, onRename, onBroadcast, onSession, onColor, onCloseTab, onClose }: TabMenuProps) {
+/** Right-click menu of a tab: rename, disconnect/reconnect, tab color, close (all, right of it, this one). */
+export default function TabMenu({ tab, x, y, onRename, onBroadcast, onSession, onColor, onCloseTab, onCloseRight, onCloseAll, onClose }: TabMenuProps) {
   // Arrow keys move between the menu entries, not into the color swatches.
   const { ref, position, handleMenuKey } = useFloatingMenu({ x, y, onClose, itemSelector: ".context-menu-item" });
   const designColor = designTabColorOf(tab.appearance);
@@ -65,7 +68,9 @@ export default function TabMenu({ tab, x, y, onRename, onBroadcast, onSession, o
         <ColorField label={t("tabMenu.colorCustom")} onChange={onColor} value={tab.customColor && tab.customColor !== NO_TAB_COLOR ? tab.customColor : tab.appearance.tabColor} />
       </div>
 
-      <button className="context-menu-item context-menu-separated" onClick={onCloseTab} role="menuitem" type="button">{t("tabMenu.close")}</button>
+      <button className="context-menu-item context-menu-separated" onClick={onCloseAll} role="menuitem" type="button">{t("tabMenu.closeAll")}</button>
+      <button className="context-menu-item" disabled={!onCloseRight} onClick={onCloseRight ?? undefined} role="menuitem" type="button">{t("tabMenu.closeRight")}</button>
+      <button className="context-menu-item" onClick={onCloseTab} role="menuitem" type="button">{t("tabMenu.close")}</button>
     </div>
   );
 }

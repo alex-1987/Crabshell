@@ -17,6 +17,8 @@ pub(crate) trait TerminalSession: Send + Sync {
     /// Exit code of a process that ended on its own; waits briefly, since the output usually
     /// closes just before the process exits. None while it still runs or when unknown.
     fn exit_code(&self) -> Option<u32>;
+    /// Whether the process has ended, without waiting.
+    fn has_exited(&self) -> bool;
 }
 
 pub(crate) type SessionReader = Box<dyn Read + Send>;
@@ -123,6 +125,15 @@ impl TerminalSession for PtySession {
             std::thread::sleep(std::time::Duration::from_millis(50));
         }
         None
+    }
+
+    fn has_exited(&self) -> bool {
+        let Ok(mut child) = self.child.lock() else {
+            return false;
+        };
+        child
+            .as_mut()
+            .is_some_and(|child| matches!(child.try_wait(), Ok(Some(_))))
     }
 
     fn write(&self, data: &[u8]) -> Result<(), String> {

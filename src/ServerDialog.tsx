@@ -27,7 +27,10 @@ type ServerDialogProps = {
    * only"); saving also connects.
    */
   onConnect?: (server: SavedHost) => void;
-  /** With onConnect: the save button also opens the connection ("Save and connect"). */
+  /**
+   * With onConnect: the save button also opens the connection ("Save and connect") and
+   * "Connect only" is the main button (tabs menu). Without it, saving is the main button (+ in the server list).
+   */
   saveConnects?: boolean;
   /** Opens Settings → Designs with the selected design ("" = default design). */
   onEditDesigns: (appearanceId: string) => void;
@@ -127,7 +130,7 @@ export default function ServerDialog({ server, initialCategory, servers, setting
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     // Enter: the main button of the dialog.
-    if (onConnect) connect();
+    if (onConnect && saveConnects) connect();
     else void save();
   }
 
@@ -178,10 +181,15 @@ export default function ServerDialog({ server, initialCategory, servers, setting
         <div className="editor-actions">
           <button className="button button-secondary" onClick={onClose} type="button">{t("common.cancel")}</button>
           <button className="button button-secondary editor-actions-start" disabled={testResult?.state === "running"} onClick={() => void test()} title={t("server.testTitle")} type="button">{t("server.test")}</button>
-          {onConnect ? (
+          {onConnect && saveConnects ? (
             <>
-              <button className="button button-secondary" disabled={saving || Boolean(storageError)} onClick={() => void save()} type="button">{saveConnects ? t("server.saveAndConnect") : t("server.save")}</button>
+              <button className="button button-secondary" disabled={saving || Boolean(storageError)} onClick={() => void save()} type="button">{t("server.saveAndConnect")}</button>
               <button className="button button-primary" title={t("server.connectOnlyTitle")} type="submit">{t("server.connectOnly")}</button>
+            </>
+          ) : onConnect ? (
+            <>
+              <button className="button button-secondary" onClick={connect} title={t("server.connectOnlyTitle")} type="button">{t("server.connectOnly")}</button>
+              <button className="button button-primary" disabled={saving || Boolean(storageError)} type="submit">{t("server.save")}</button>
             </>
           ) : (
             <button className="button button-primary" disabled={saving || Boolean(storageError)} type="submit">{server ? t("server.saveChanges") : t("server.save")}</button>

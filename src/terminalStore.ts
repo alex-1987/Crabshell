@@ -68,6 +68,8 @@ type PaneRuntime = {
   startOnFit: boolean;
   /** First output of the current session (0 = none yet); tells a lost session from a failed start. */
   firstOutputAt: number;
+  /** A session of this pane ever showed output: a reconnect keeps it on screen instead of clearing. */
+  hadOutput: boolean;
   /** Automatic reconnect attempts in a row since the session was lost. */
   reconnectAttempts: number;
   reconnectTimer: number | null;
@@ -79,6 +81,20 @@ type PaneRuntime = {
 const SSH_CONNECTION_ERROR = 255;
 /** A session that showed output for this long was really established (not a failed start). */
 const ESTABLISHED_MS = 10_000;
+/**
+ * Written before a reconnect instead of a full reset: default colors and charset, no scroll
+ * region, mouse reporting and bracketed paste off, normal cursor keys and keypad, visible cursor,
+ * line wrap on. The scroll region and origin mode resets move the cursor to the top left, so
+ * the cursor is put back afterwards (see connectPane).
+ */
+const RECONNECT_MODE_RESET = "\x1b[0m\x1b(B\x1b[r\x1b[?1000l\x1b[?1002l\x1b[?1003l\x1b[?1005l\x1b[?1006l\x1b[?1015l\x1b[?2004l\x1b[?1l\x1b>\x1b[?25h\x1b[?7h\x1b[?6l";
+/**
+ * Leaves the alternate screen of a full-screen program (micro, htop). Only sent when it is active:
+ * xterm also moves the cursor back to a saved position, which would overwrite the old output.
+ */
+const LEAVE_ALTERNATE_SCREEN = "\x1b[?1049l";
+/** Output for this long after a reconnect means the server answered: the lost marker goes away. */
+const ANSWERED_MS = 2_000;
 /** Waits before the automatic reconnect attempts; the last one repeats. */
 const RECONNECT_DELAYS_MS = [5_000, 10_000, 20_000, 30_000];
 const MAX_RECONNECT_ATTEMPTS = 10;
@@ -93,6 +109,7 @@ function withActivePane(tab: TerminalTab): TerminalTab {
     title: active.title,
     server: active.server,
     status: active.status,
+    connectionLost: active.connectionLost,
     notice: active.notice,
     appearance: active.appearance,
     // Broadcast needs a second pane; closing or detaching one ends it.
@@ -117,6 +134,9 @@ function isTerminalReport(data: string): boolean {
 function newTab(id: string, pane: TerminalPaneState): TerminalTab {
   return withActivePane({ ...pane, id, panes: [pane], split: null, splitRatio: 0.5, activePaneId: pane.id, customTitle: "", customColor: "", fontZoom: 0, broadcast: false });
 }
+
+/** Linux has a primary selection that a middle click pastes. */
+const HAS_PRIMARY_SELECTION = /Linux/.test(navigator.userAgent);
 
 class TerminalStore {
   private tabs: TerminalTab[] = [];
@@ -782,6 +802,7 @@ class TerminalStore {
       writeChain: Promise.resolve(),
       startOnFit: true,
       firstOutputAt: 0,
+      hadOutput: false,
       reconnectAttempts: 0,
       reconnectTimer: null,
       cwdFromOsc7: false,
@@ -856,6 +877,7 @@ class TerminalStore {
       notice: "",
       reconnectAt: 0,
       reconnectAttempt: 0,
+      connectionLost: false,
       cwd: "",
       appearance,
     };
@@ -913,7 +935,7 @@ class TerminalStore {
     const onFocusIn = () => this.focusPane(paneId);
     element.addEventListener("focusin", onFocusIn);
 
-    // Capture native paste events (context menu, middle click) before xterm's own
+    // Capture native paste events (WebView paste commands) before xterm's own
     // textarea handler sends them unchecked, so they share the multiline confirmation.
     const onNativePaste = (event: ClipboardEvent) => {
       event.preventDefault();
@@ -930,6 +952,18 @@ class TerminalStore {
       if (event.button === 2) {
         // Right-click always belongs to the Crabshell menu, not to the program.
         event.stopPropagation();
+        return;
+      }
+      if (event.button === 1 && HAS_PRIMARY_SELECTION) {
+        // Middle click: Crabshell pastes the primary selection itself, exactly once. Neither the
+        // program (micro would paste on its own) nor the WebView (pastes only where xterm's
+        // hidden text field happens to be) gets the click; see also onMouseUp.
+        event.preventDefault();
+        event.stopPropagation();
+        terminal.focus();
+        void invoke<string>("read_primary_selection")
+          .then((text) => this.pasteText(paneId, text))
+          .catch((error: unknown) => this.updatePane(paneId, { notice: translateBackend(error) }));
         return;
       }
       if (
@@ -963,6 +997,13 @@ class TerminalStore {
         }));
       }
     };
+    // The WebView pastes the primary selection on the release of the middle button, unless the
+    // release is prevented; the program does not get it either.
+    const onMouseUp = (event: MouseEvent) => {
+      if (event.button !== 1 || !HAS_PRIMARY_SELECTION) return;
+      event.preventDefault();
+      event.stopPropagation();
+    };
     const onContextMenu = (event: MouseEvent) => {
       event.preventDefault();
       event.stopPropagation();
@@ -982,12 +1023,14 @@ class TerminalStore {
       this.publish();
     };
     element.addEventListener("mousedown", onMouseDown, true);
+    element.addEventListener("mouseup", onMouseUp, true);
     element.addEventListener("contextmenu", onContextMenu, true);
 
     return () => {
       element.removeEventListener("focusin", onFocusIn);
       element.removeEventListener("paste", onNativePaste, true);
       element.removeEventListener("mousedown", onMouseDown, true);
+      element.removeEventListener("mouseup", onMouseUp, true);
       element.removeEventListener("contextmenu", onContextMenu, true);
       if (runtime.element !== element) return;
       runtime.observer?.disconnect();
@@ -1026,7 +1069,18 @@ class TerminalStore {
     runtime.clipboardReadAllowed = false;
     runtime.multilinePasteAllowed = false;
     if (this.pendingClipboardRead?.paneId === paneId) this.pendingClipboardRead = null;
-    runtime.terminal.reset();
+    if (runtime.hadOutput) {
+      // Reconnect: keep what was on screen. Only undo modes a program may have left behind when the
+      // connection broke (micro's alternate screen, mouse reporting, hidden cursor, colors, ...).
+      const alternate = runtime.terminal.buffer.active.type === "alternate";
+      // The main screen keeps its cursor while a program uses the alternate one.
+      const { cursorX, cursorY } = runtime.terminal.buffer.normal;
+      const backToCursor = `\x1b[${cursorY + 1};${cursorX + 1}H`;
+      // Then a fresh line below the old output.
+      runtime.terminal.write((alternate ? LEAVE_ALTERNATE_SCREEN : "") + RECONNECT_MODE_RESET + backToCursor + "\r\n");
+    } else {
+      runtime.terminal.reset();
+    }
     if (server) {
       const target = server.label ? `${server.label} (${serverAddress(server)})` : serverAddress(server);
       runtime.terminal.writeln(t("notice.connectingTo", { target }));
@@ -1037,7 +1091,16 @@ class TerminalStore {
     const onData = new Channel<ArrayBuffer>();
     onData.onmessage = (bytes) => {
       if (this.runtimes.get(paneId) !== runtime) return;
-      if (!runtime.firstOutputAt) runtime.firstOutputAt = Date.now();
+      if (!runtime.firstOutputAt) {
+        runtime.firstOutputAt = Date.now();
+        runtime.hadOutput = true;
+        // ssh also prints its own errors; only a session still running a moment later has answered.
+        window.setTimeout(() => {
+          if (this.runtimes.get(paneId) === runtime && runtime.sessionId === sessionId && this.paneState(paneId)?.connectionLost) {
+            this.updatePane(paneId, { connectionLost: false });
+          }
+        }, ANSWERED_MS);
+      }
       runtime.terminal.write(new Uint8Array(bytes));
     };
     const onState = new Channel<SessionEvent>();
@@ -1048,9 +1111,11 @@ class TerminalStore {
       if (event.state === "disconnected" || event.state === "failed") {
         runtime.sessionId = null;
       }
+      const lost = event.state === "disconnected" && pane.kind === "ssh" && !runtime.closing && event.exitCode === SSH_CONNECTION_ERROR;
       this.updatePane(paneId, {
         status,
         notice: "message" in event ? translateBackend(event.message) : "",
+        ...(lost ? { connectionLost: true } : {}),
       });
       if (event.state === "connected") {
         requestAnimationFrame(() => requestAnimationFrame(() => this.fitPane(paneId)));
@@ -1227,6 +1292,18 @@ class TerminalStore {
     }
     this.publish();
     if (this.activeTabId) this.activateTab(this.activeTabId);
+  }
+
+  /** Closes every tab right of the given one (tab menu). */
+  async closeTabsRightOf(tabId: string): Promise<void> {
+    const index = this.tabs.findIndex((item) => item.id === tabId);
+    if (index < 0) return;
+    await Promise.all(this.tabs.slice(index + 1).map((item) => this.closeTab(item.id)));
+  }
+
+  /** Closes all tabs (tab menu). */
+  async closeAllTabs(): Promise<void> {
+    await Promise.all(this.tabs.map((item) => this.closeTab(item.id)));
   }
 
   private fitPane(paneId: string): void {

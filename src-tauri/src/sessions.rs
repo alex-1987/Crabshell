@@ -9,6 +9,7 @@ use std::{
         mpsc, Arc, Mutex,
     },
     thread,
+    time::Duration,
 };
 
 use serde::{Deserialize, Serialize};
@@ -255,6 +256,11 @@ fn start_session(
         .name("crabshell-pty-output".to_string())
         .spawn(move || {
             let (sender, receiver) = mpsc::channel();
+            watch_exit(
+                Arc::clone(&worker_session),
+                Arc::clone(&worker_stopping),
+                sender.clone(),
+            );
             let read_thread = thread::Builder::new()
                 .name("crabshell-pty-reader".to_string())
                 .spawn(move || read_output(&mut reader, &sender));
@@ -292,6 +298,31 @@ fn start_session(
     }
 
     Ok(())
+}
+
+/// How often the exit watcher looks at the process.
+const EXIT_POLL: Duration = Duration::from_millis(500);
+/// After the process ended, how long its last output may take before the session ends anyway.
+const EXIT_GRACE: Duration = Duration::from_secs(1);
+
+/// Ends the session when its process has exited although the PTY output stays open. A process
+/// it started can keep the terminal open (a ProxyCommand or ProxyJump still waiting for a dead
+/// server); without this the tab would stay "connected" and never offer a reconnect.
+fn watch_exit(session: SharedSession, stopping: Arc<AtomicBool>, sender: mpsc::Sender<Output>) {
+    let _ = thread::Builder::new()
+        .name("crabshell-exit-watch".to_string())
+        .spawn(move || loop {
+            thread::sleep(EXIT_POLL);
+            if stopping.load(Ordering::Acquire) {
+                return;
+            }
+            if session.has_exited() {
+                thread::sleep(EXIT_GRACE);
+                // Fails harmlessly when the output already ended and nobody receives any more.
+                let _ = sender.send(Output::End("The session ended"));
+                return;
+            }
+        });
 }
 
 /// Output of the PTY, or why it ended.
